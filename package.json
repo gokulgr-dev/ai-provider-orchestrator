@@ -1,0 +1,1 @@
+{ "name": "ai-provider", "private": true, "scripts": { "dev": "pnpm -r --parallel dev" } }

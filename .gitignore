@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+dist
+coverage
+
+# secrets and local data (apiKeys.json, logs.json live here)
+apps/api/data
+apiKeys.json
+logs.json
+.env
+.env.*
+!.env.example
+
+*.log
+.DS_Store
