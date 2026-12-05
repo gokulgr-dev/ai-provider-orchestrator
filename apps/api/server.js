@@ -43,11 +43,14 @@ app.use(cors(), express.json({ limit: "5mb" }));
 
 app.get("/providers", async (_, res) => {
   const c = await catalog();
-  res.json(Object.entries(c).filter(([id, p]) => baseOf(id, p)).map(([id, p]) => ({
+  // Cursor isn't on models.dev and has no base URL; it runs through the local CLI.
+  const cursor = { id: "cursor", name: "Cursor (CLI)", baseUrl: "cursor-agent", protocol: "cursor", modes: ["chat"], notes: NOTES.cursor,
+    models: ["auto", "sonnet-4.5", "gpt-5", "composer-1"].map((id) => ({ id })) };
+  res.json([cursor, ...Object.entries(c).filter(([id, p]) => baseOf(id, p)).map(([id, p]) => ({
     id, name: p.name, baseUrl: baseOf(id, p), protocol: id === "anthropic" ? "anthropic" : "openai",
     modes: modesFor(id), notes: NOTES[id] ?? {},
     models: Object.entries(p.models).map(([m, v]) => ({ id: m, context: v.limit?.context })),
-  })));
+  }))]);
 });
 
 app.post("/chat", async (req, res) => {
@@ -59,13 +62,13 @@ app.post("/chat", async (req, res) => {
   if (!adapter) return res.status(400).json({ error: `mode "${mode}" is not supported for ${providerId}` });
 
   const url = baseUrl.replace(/\/$/, "") + adapter.path;
-  const headers = { ...adapter.headers(apiKey), "content-type": "application/json" };
-  const body = adapter.build({ model, messages, mode, provider: providerId });
+  const body = adapter.build({ model, messages, mode, provider: providerId, workdir: req.body.workdir });
 
   const t0 = Date.now();
   const entry = { id: crypto.randomUUID(), at: new Date().toISOString(), providerId: providerId || baseUrl, model, mode, url, request: body };
   try {
-    const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
+    const r = adapter.exec ? await adapter.exec({ apiKey, body })
+      : await fetch(url, { method: "POST", headers: { ...adapter.headers(apiKey), "content-type": "application/json" }, body: JSON.stringify(body) });
     const text = await r.text();
     let json; try { json = JSON.parse(text); } catch { json = text; }
     const u = json?.usage || {};

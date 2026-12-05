@@ -54,6 +54,7 @@ export default function Page() {
   const [keyInput, setKeyInput] = useState(""); // empty = use saved key
   const [editing, setEditing] = useState(false);
   const [model, setModel] = useState("");
+  const [workdir, setWorkdir] = useState(""); // cursor only; empty = fresh temp folder
   const [prompt, setPrompt] = useState("Say hi in 5 words.");
   const [last, setLast] = useState(null);
   const [logs, setLogs] = useState([]);
@@ -95,7 +96,7 @@ export default function Page() {
     setThread(t => [...t, { role: "user", content: sent }]);
     setPrompt("");
     const r = await j("/chat", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ providerId: keyId, baseUrl, protocol, apiKey: keyInput || undefined, model, mode, messages: [...history, { role: "user", content: sent }].map(({ role, content }) => ({ role, content })) }) });
+      body: JSON.stringify({ providerId: keyId, baseUrl, protocol, apiKey: keyInput || undefined, model, mode, workdir: protocol === "cursor" ? workdir : undefined, messages: [...history, { role: "user", content: sent }].map(({ role, content }) => ({ role, content })) }) });
     const text = r.status === 200 ? replyText(r) : null;
     setThread(t => text != null
       ? [...t, { role: "assistant", content: text, reasoning: r.reply.reasoning, sources: r.reply.sources, mode }]
@@ -148,6 +149,11 @@ export default function Page() {
               </div>
             )}
             <div className="hint mono">{baseUrl || "—"} · {protocol || "—"}{ctx ? ` · ${fmt(ctx)} ctx` : ""}</div>
+            {protocol === "cursor" && <>
+              <label>Working folder</label>
+              <input className="mono" placeholder="/home/you/project (empty = new temp folder)" value={workdir} onChange={e => setWorkdir(e.target.value)} />
+              <div className="hint">Where the agent starts. It has full access to your whole system, not just this folder.</div>
+            </>}
             <label>Prompt</label>
             <textarea rows={4} value={prompt} onChange={e => setPrompt(e.target.value)} />
             <button className="wide" disabled={!canSend} onClick={send}>{busy ? "Sending…" : "Send"}</button>
